@@ -1,0 +1,64 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  leads       Lead[]
+}
+
+model Lead {
+  id                      String    @id @default(cuid())
+  name                    String?
+  linkedinUrl             String    @unique
+  company                 String?
+  title                   String?
+  email                   String?
+  phone                   String?
+  location                String?
+  domain                  String?
+  
+  // Source tracking
+  fromSearchExport        Boolean   @default(false)
+  
+  // Status flags
+  outreachSent            Boolean   @default(false)
+  connectionRequestSent   Boolean   @default(false)
+  messageSent             Boolean   @default(false)
+  
+  // Message data
+  messageContent          String?
+  replyText               String?
+  replyTimestamp          DateTime?
+  
+  // Classification
+  leadTemperature         String    @default("no_response") // "warm", "cold", "no_response"
+  
+  // Campaign
+  campaignId              String?
+  campaign                Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  
+  // Metadata
+  notes                   String?
+  lastUpdated             DateTime  @default(now())
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([linkedinUrl])
+  @@index([leadTemperature])
+  @@index([campaignId])
+  @@index([createdAt])
+}
+
