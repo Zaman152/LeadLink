@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Users, FolderKanban, Settings, Link2 } from 'lucide-react';
+import { LayoutDashboard, Users, FolderKanban, Settings, MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard },
   { name: 'Leads', href: '/leads', icon: Users },
   { name: 'Campaigns', href: '/campaigns', icon: FolderKanban },
+  { name: 'Twilio SMS', href: '/dashboard/twilio', icon: MessageSquare },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -16,18 +17,18 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <div className="w-20 bg-white/80 backdrop-blur-sm border-r border-gray-200/50 flex flex-col items-center py-6">
+    <div className="w-20 bg-nav-bg border-r border-gray-200/30 flex flex-col items-center py-6">
       {/* Logo */}
       <div className="mb-8">
-        <div className="w-10 h-10 rounded-lg bg-gray-900 flex items-center justify-center">
+        <div className="w-10 h-10 rounded-xl bg-gray-800 flex items-center justify-center shadow-sm">
           <span className="text-white font-bold text-lg">L</span>
         </div>
       </div>
       
       {/* Navigation Icons */}
-      <nav className="flex-1 flex flex-col gap-4 w-full px-2">
+      <nav className="flex-1 flex flex-col gap-3 w-full px-2">
         {navigation.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
           return (
             <Link
               key={item.name}
@@ -35,15 +36,12 @@ export function Sidebar() {
               className={cn(
                 'flex items-center justify-center w-12 h-12 rounded-xl transition-all relative group',
                 isActive
-                  ? 'bg-gray-900 text-white shadow-md'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                  ? 'bg-white text-nav-icon-active shadow-sm'
+                  : 'text-nav-icon hover:bg-white/50 hover:text-nav-icon-active'
               )}
               title={item.name}
             >
-              <item.icon className="h-5 w-5" />
-              {isActive && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-gray-900 rounded-r-full"></div>
-              )}
+              <item.icon className="h-5 w-5" strokeWidth={isActive ? 2.5 : 2} />
             </Link>
           );
         })}
@@ -56,15 +54,14 @@ export function Sidebar() {
           className={cn(
             'flex items-center justify-center w-12 h-12 rounded-xl transition-all',
             pathname === '/settings'
-              ? 'bg-gray-900 text-white shadow-md'
-              : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+              ? 'bg-white text-nav-icon-active shadow-sm'
+              : 'text-nav-icon hover:bg-white/50 hover:text-nav-icon-active'
           )}
           title="Settings"
         >
-          <Settings className="h-5 w-5" />
+          <Settings className="h-5 w-5" strokeWidth={pathname === '/settings' ? 2.5 : 2} />
         </Link>
       </div>
     </div>
   );
 }
-

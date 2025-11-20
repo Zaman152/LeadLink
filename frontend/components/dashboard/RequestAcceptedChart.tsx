@@ -11,7 +11,7 @@ interface RequestAcceptedChartProps {
   data: RequestAcceptedData[];
 }
 
-const COLORS = ['#86efac', '#fca5a5', '#e5e7eb']; // Soft mint green for Yes, Soft pink/red for No, Light gray for null
+const COLORS = ['#a0d4b8', '#ffb3d1', '#e5e7eb']; // Pastel mint for Yes, Pastel pink for No, Light gray for null
 
 export function RequestAcceptedChart({ data }: RequestAcceptedChartProps) {
   if (data.length === 0) {

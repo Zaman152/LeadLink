@@ -44,3 +44,7 @@ backend/prisma/migrations/
 *.log
 .cache/
 
+# Encrypted token store (server-side)
+frontend/.data/
+*.enc
+

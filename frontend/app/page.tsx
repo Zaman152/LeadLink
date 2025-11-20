@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
-// Card components not used - using custom styled divs for better control
 import { LeadTemperatureChart } from '@/components/dashboard/LeadTemperatureChart';
 import { RequestAcceptedChart } from '@/components/dashboard/RequestAcceptedChart';
 import { InvitationSentChart } from '@/components/dashboard/InvitationSentChart';
+import CalendarWidget from '@/components/dashboard/CalendarWidget';
 import { Search, ArrowUpRight, Users, FolderKanban, Percent } from 'lucide-react';
 
 interface DashboardData {
@@ -25,7 +25,6 @@ export default function DashboardPage() {
 
   const loadDashboardData = async () => {
     try {
-      // Fetch all leads data
       const { data: leads, error } = await supabase
         .from('Leads')
         .select('*');
@@ -35,7 +34,6 @@ export default function DashboardPage() {
         throw error;
       }
 
-      // Filter out empty rows
       const validLeads = (leads || []).filter((lead: any) => {
         return Object.values(lead).some(
           (value) => value !== null && value !== undefined && value !== ''
@@ -44,7 +42,6 @@ export default function DashboardPage() {
 
       const totalLeads = validLeads.length;
 
-      // Calculate Lead Temperature distribution
       const temperatureCounts: Record<string, number> = {};
       validLeads.forEach((lead: any) => {
         const temp = lead['Lead Temperature']?.toLowerCase() || 'no_response';
@@ -56,7 +53,6 @@ export default function DashboardPage() {
         value,
       }));
 
-      // Calculate Request Accepted? distribution
       const requestAcceptedCounts: Record<string, number> = {
         'Yes': 0,
         'No': 0,
@@ -76,7 +72,6 @@ export default function DashboardPage() {
         .filter(([_, count]) => count > 0)
         .map(([name, value]) => ({ name, value }));
 
-      // Calculate Invitation Sent? distribution
       const invitationSentCounts: Record<string, number> = {
         'Yes': 0,
         'No': 0,
@@ -111,13 +106,12 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-teal-50/30 relative overflow-hidden">
-        {/* Decorative background elements */}
-        <div className="absolute left-0 top-0 w-64 h-64 bg-blue-100/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
-        <div className="absolute right-0 bottom-0 w-96 h-96 bg-teal-100/20 rounded-full blur-3xl translate-x-1/2 translate-y-1/2"></div>
-        
-        <div className="relative p-8">
-          <div className="text-center">Loading dashboard...</div>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="relative">
+            <div className="animate-spin rounded-full h-12 w-12 border-4 border-blue-200 border-t-blue-600 mx-auto" />
+          </div>
+          <p className="text-gray-600 font-medium">Loading dashboard...</p>
         </div>
       </div>
     );
@@ -125,156 +119,144 @@ export default function DashboardPage() {
 
   if (!dashboardData) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-teal-50/30 relative overflow-hidden">
-        <div className="relative p-8">
-          <div className="text-center text-destructive">Failed to load dashboard data</div>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 flex items-center justify-center">
+        <div className="bg-white/80 backdrop-blur-sm border-2 border-red-200 rounded-2xl p-8 shadow-sm">
+          <p className="text-red-600 font-semibold text-lg">Failed to load dashboard data</p>
         </div>
       </div>
     );
   }
 
-  // Calculate additional metrics for display
-  const activeCampaigns = 0; // Placeholder - can be calculated from data if needed
+  const activeCampaigns = 0;
   const conversionRate = dashboardData.requestAcceptedData.find(d => d.name === 'Yes')?.value || 0;
   const totalWithRequests = dashboardData.requestAcceptedData.reduce((sum, d) => sum + d.value, 0);
   const conversionPercentage = totalWithRequests > 0 ? ((conversionRate / totalWithRequests) * 100).toFixed(1) : '0';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50/20 to-pink-50/20 relative overflow-hidden">
-      {/* Decorative background elements - softer pastels */}
-      <div className="absolute left-0 top-0 w-96 h-96 bg-blue-100/15 rounded-full blur-3xl -translate-x-1/3 -translate-y-1/3"></div>
-      <div className="absolute right-0 bottom-0 w-[500px] h-[500px] bg-pink-100/15 rounded-full blur-3xl translate-x-1/3 translate-y-1/3"></div>
-      <div className="absolute left-1/2 top-1/2 w-80 h-80 bg-purple-100/10 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2"></div>
-      
-      <div className="relative p-5 lg:p-6 space-y-5">
-        {/* Header Section - More compact */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Welcome back 👋</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Here's your leads overview</p>
-          </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search something"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200/80 bg-white/90 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-pink-500/20 focus:border-pink-300 text-sm shadow-sm transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Stats Cards - Pastel colors with arrow icons */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* Total Leads */}
-          <div className="bg-gradient-to-br from-emerald-50 to-emerald-100/60 border border-emerald-200/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 p-5 group cursor-pointer">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <p className="text-xs font-medium text-emerald-700/80 mb-1.5">Total Leads</p>
-                <p className="text-3xl font-bold text-emerald-900 mb-1">{dashboardData.totalLeads.toLocaleString()}</p>
-                <p className="text-xs text-emerald-600/70">All records</p>
-              </div>
-              <div className="flex flex-col items-end gap-2">
-                <div className="w-11 h-11 rounded-xl bg-emerald-200/50 flex items-center justify-center group-hover:bg-emerald-200/70 transition-colors">
-                  <Users className="h-5 w-5 text-emerald-700" />
-                </div>
-                <button className="w-8 h-8 rounded-full bg-white/80 border border-emerald-200/50 flex items-center justify-center hover:bg-emerald-50 transition-colors shadow-sm">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-emerald-700" />
-                </button>
-              </div>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+        {/* Hero Header Section */}
+        <div className="mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mb-6">
+            <div className="space-y-2">
+              <h1 className="text-4xl font-bold text-gray-900 tracking-tight">Welcome back 👋</h1>
+              <p className="text-gray-600 text-lg">Your dashboard overview and insights</p>
             </div>
-          </div>
-
-          {/* Active Campaigns */}
-          <div className="bg-gradient-to-br from-amber-50 to-amber-100/60 border border-amber-200/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 p-5 group cursor-pointer">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <p className="text-xs font-medium text-amber-700/80 mb-1.5">Active Campaigns</p>
-                <p className="text-3xl font-bold text-amber-900 mb-1">{activeCampaigns}</p>
-                <p className="text-xs text-amber-600/70">Running now</p>
-              </div>
-              <div className="flex flex-col items-end gap-2">
-                <div className="w-11 h-11 rounded-xl bg-amber-200/50 flex items-center justify-center group-hover:bg-amber-200/70 transition-colors">
-                  <FolderKanban className="h-5 w-5 text-amber-700" />
-                </div>
-                <button className="w-8 h-8 rounded-full bg-white/80 border border-amber-200/50 flex items-center justify-center hover:bg-amber-50 transition-colors shadow-sm">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-amber-700" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Conversion Rate */}
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100/60 border border-purple-200/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 p-5 group cursor-pointer">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <p className="text-xs font-medium text-purple-700/80 mb-1.5">Conversion Rate</p>
-                <p className="text-3xl font-bold text-purple-900 mb-1">{conversionPercentage}%</p>
-                <p className="text-xs text-purple-600/70">Request accepted</p>
-              </div>
-              <div className="flex flex-col items-end gap-2">
-                <div className="w-11 h-11 rounded-xl bg-purple-200/50 flex items-center justify-center group-hover:bg-purple-200/70 transition-colors">
-                  <Percent className="h-5 w-5 text-purple-700" />
-                </div>
-                <button className="w-8 h-8 rounded-full bg-white/80 border border-purple-200/50 flex items-center justify-center hover:bg-purple-50 transition-colors shadow-sm">
-                  <ArrowUpRight className="h-3.5 w-3.5 text-purple-700" />
-                </button>
-              </div>
+            <div className="relative w-full sm:w-80">
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search something..."
+                className="w-full pl-12 pr-4 py-3 rounded-xl border-2 border-gray-200 bg-white/80 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-medium shadow-sm hover:border-gray-300 transition-colors"
+              />
             </div>
           </div>
         </div>
 
-        {/* Main Content Grid - More compact */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Stats Cards - Enhanced Design */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+          {/* Total Leads - Mint Green */}
+          <div className="group relative bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200/50 rounded-2xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-200/20 rounded-full -mr-16 -mt-16" />
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <Users className="h-5 w-5 text-emerald-600" />
+                  <p className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Total Leads</p>
+                </div>
+                <p className="text-4xl font-bold text-gray-900 mb-1 tracking-tight">{dashboardData.totalLeads.toLocaleString()}</p>
+              </div>
+              <button className="w-12 h-12 rounded-xl bg-white/80 backdrop-blur-sm border border-emerald-200 flex items-center justify-center hover:bg-white hover:scale-110 transition-all duration-200 shadow-md">
+                <ArrowUpRight className="h-5 w-5 text-emerald-600" />
+              </button>
+            </div>
+          </div>
+
+          {/* Active Campaigns - Yellow */}
+          <div className="group relative bg-gradient-to-br from-amber-50 to-yellow-50 border-2 border-amber-200/50 rounded-2xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-amber-200/20 rounded-full -mr-16 -mt-16" />
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <FolderKanban className="h-5 w-5 text-amber-600" />
+                  <p className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Active Campaigns</p>
+                </div>
+                <p className="text-4xl font-bold text-gray-900 mb-1 tracking-tight">{activeCampaigns}</p>
+              </div>
+              <button className="w-12 h-12 rounded-xl bg-white/80 backdrop-blur-sm border border-amber-200 flex items-center justify-center hover:bg-white hover:scale-110 transition-all duration-200 shadow-md">
+                <ArrowUpRight className="h-5 w-5 text-amber-600" />
+              </button>
+            </div>
+          </div>
+
+          {/* Conversion Rate - Purple */}
+          <div className="group relative bg-gradient-to-br from-purple-50 to-pink-50 border-2 border-purple-200/50 rounded-2xl p-6 shadow-sm hover:shadow-xl transition-all duration-300 hover:-translate-y-1 overflow-hidden">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-200/20 rounded-full -mr-16 -mt-16" />
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex-1">
+                <div className="flex items-center gap-2 mb-2">
+                  <Percent className="h-5 w-5 text-purple-600" />
+                  <p className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Conversion Rate</p>
+                </div>
+                <p className="text-4xl font-bold text-gray-900 mb-1 tracking-tight">{conversionPercentage}%</p>
+              </div>
+              <button className="w-12 h-12 rounded-xl bg-white/80 backdrop-blur-sm border border-purple-200 flex items-center justify-center hover:bg-white hover:scale-110 transition-all duration-200 shadow-md">
+                <ArrowUpRight className="h-5 w-5 text-purple-600" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left Column - Charts */}
-          <div className="lg:col-span-2 space-y-5">
+          <div className="lg:col-span-2 space-y-6">
             {/* Charts Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Lead Temperature Chart */}
-              <div className="bg-white/90 backdrop-blur-sm border border-gray-200/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
-                <div className="p-4 pb-2 border-b border-gray-100">
-                  <h3 className="text-base font-semibold text-gray-900">Lead Temperature</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">Distribution overview</p>
+              <div className="bg-white/80 backdrop-blur-sm border border-gray-200/50 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50">
+                  <h3 className="text-lg font-bold text-gray-900">Lead Temperature</h3>
+                  <p className="text-sm text-gray-600 mt-1">Distribution overview</p>
                 </div>
-                <div className="p-4">
+                <div className="p-6">
                   <LeadTemperatureChart data={dashboardData.temperatureData} />
                 </div>
               </div>
 
               {/* Request Accepted Chart */}
-              <div className="bg-white/90 backdrop-blur-sm border border-gray-200/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
-                <div className="p-4 pb-2 border-b border-gray-100">
-                  <h3 className="text-base font-semibold text-gray-900">Request Accepted</h3>
-                  <p className="text-xs text-gray-500 mt-0.5">Acceptance status</p>
+              <div className="bg-white/80 backdrop-blur-sm border border-gray-200/50 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+                <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-green-50 to-emerald-50">
+                  <h3 className="text-lg font-bold text-gray-900">Request Accepted</h3>
+                  <p className="text-sm text-gray-600 mt-1">Acceptance status</p>
                 </div>
-                <div className="p-4">
+                <div className="p-6">
                   <RequestAcceptedChart data={dashboardData.requestAcceptedData} />
                 </div>
               </div>
             </div>
 
             {/* Invitation Sent Chart - Full Width */}
-            <div className="bg-white/90 backdrop-blur-sm border border-gray-200/60 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
-              <div className="p-4 pb-2 border-b border-gray-100">
-                <h3 className="text-base font-semibold text-gray-900">Invitation Sent</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Invitation distribution</p>
+            <div className="bg-white/80 backdrop-blur-sm border border-gray-200/50 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+              <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-purple-50 to-pink-50">
+                <h3 className="text-lg font-bold text-gray-900">Invitation Sent</h3>
+                <p className="text-sm text-gray-600 mt-1">Invitation distribution</p>
               </div>
-              <div className="p-4">
+              <div className="p-6">
                 <InvitationSentChart data={dashboardData.invitationSentData} />
               </div>
             </div>
           </div>
 
           {/* Right Column - Calendar Space */}
-          <div className="space-y-5">
-            <div className="bg-white/90 backdrop-blur-sm border border-gray-200/60 rounded-2xl shadow-sm overflow-hidden">
-              <div className="p-4 pb-2 border-b border-gray-100">
-                <h3 className="text-base font-semibold text-gray-900">Calendar</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Schedule and events</p>
+          <div className="space-y-6">
+            <div className="bg-white/80 backdrop-blur-sm border border-gray-200/50 rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
+              <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-cyan-50 to-blue-50">
+                <h3 className="text-lg font-bold text-gray-900">Calendar</h3>
+                <p className="text-sm text-gray-600 mt-1">Schedule and events</p>
               </div>
-              <div className="p-4">
-                <div className="h-[400px] flex items-center justify-center text-gray-400 border-2 border-dashed border-gray-200/60 rounded-xl bg-gray-50/50">
-                  <p className="text-sm">Calendar will be added here</p>
-                </div>
+              <div className="p-6">
+                <CalendarWidget />
               </div>
             </div>
           </div>
@@ -283,4 +265,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

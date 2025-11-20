@@ -4,14 +4,14 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    --background: 240 5% 96%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 160 50% 70%;
+    --primary-foreground: 222.2 47.4% 11.2%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
@@ -20,10 +20,19 @@
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: 160 50% 70%;
+    --radius: 1rem;
+    
+    /* Pastel Colors */
+    --mint-green: 160 60% 85%;
+    --light-pink: 340 60% 85%;
+    --light-yellow: 50 80% 85%;
+    --light-purple: 270 50% 85%;
+    --nav-bg: 240 5% 94%;
+    --nav-icon: 220 15% 40%;
+    --nav-icon-active: 220 20% 15%;
   }
 
   .dark {
@@ -54,7 +63,29 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-[#F5F5F5] text-foreground;
+    background-image: 
+      radial-gradient(circle at 20% 50%, rgba(160, 200, 180, 0.03) 0%, transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(255, 200, 220, 0.03) 0%, transparent 50%),
+      radial-gradient(circle at 40% 20%, rgba(255, 240, 200, 0.02) 0%, transparent 50%);
   }
 }
 
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(220 13% 70%);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(220 13% 60%);
+}

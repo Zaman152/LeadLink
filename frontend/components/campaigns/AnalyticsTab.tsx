@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { MetricsCard } from './MetricsCard';
 import { AnalyticsChart } from './AnalyticsChart';
 import { StepAnalyticsTable } from './StepAnalyticsTable';
+import { FunnelChart } from './FunnelChart';
 
 interface AnalyticsTabProps {
   overview: any;
@@ -68,30 +69,30 @@ export function AnalyticsTab({ overview, dailyData, stepData, campaignId, onDate
         <div className="flex gap-2">
           <button
             onClick={() => handleDateRangeChange('7')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
               dateRange === '7'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                ? 'bg-pastel-mint text-gray-800'
+                : 'bg-white text-gray-700 border border-gray-200 hover:bg-pastel-mint/20'
             }`}
           >
             Last 7 days
           </button>
           <button
             onClick={() => handleDateRangeChange('30')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
               dateRange === '30'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                ? 'bg-pastel-mint text-gray-800'
+                : 'bg-white text-gray-700 border border-gray-200 hover:bg-pastel-mint/20'
             }`}
           >
             Last 30 days
           </button>
           <button
             onClick={() => handleDateRangeChange('90')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
               dateRange === '90'
-                ? 'bg-blue-600 text-white'
-                : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
+                ? 'bg-pastel-mint text-gray-800'
+                : 'bg-white text-gray-700 border border-gray-200 hover:bg-pastel-mint/20'
             }`}
           >
             Last 90 days
@@ -127,6 +128,37 @@ export function AnalyticsTab({ overview, dailyData, stepData, campaignId, onDate
         <div className="bg-white p-6 rounded-lg border">
           <h3 className="text-lg font-semibold mb-4">Performance Over Time</h3>
           <AnalyticsChart data={dailyData} />
+        </div>
+      )}
+
+      {/* Funnel Chart */}
+      {overview && (
+        <div className="bg-white p-6 rounded-lg border">
+          <h3 className="text-lg font-semibold mb-4">Campaign Funnel</h3>
+          <FunnelChart
+            data={[
+              {
+                stage: 'Leads',
+                count: overview.leads_count || overview.emails_sent_count || 0,
+              },
+              {
+                stage: 'Sent',
+                count: overview.emails_sent_count || overview.sent || 0,
+              },
+              {
+                stage: 'Opened',
+                count: overview.open_count_unique || overview.unique_opened || 0,
+              },
+              {
+                stage: 'Replied',
+                count: overview.reply_count_unique || overview.unique_replied || 0,
+              },
+              {
+                stage: 'Opportunities',
+                count: overview.total_opportunities || overview.opportunities || 0,
+              },
+            ]}
+          />
         </div>
       )}
 

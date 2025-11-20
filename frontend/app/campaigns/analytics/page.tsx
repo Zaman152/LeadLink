@@ -1,513 +1,371 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
-import { 
-  InstantlyCampaign, 
-  AnalyticsOverview, 
-  DailyAnalytics, 
-  StepAnalytics 
-} from '@/lib/instantly-types';
-import { 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  Legend, 
-  ResponsiveContainer 
-} from 'recharts';
-import { 
-  Send, 
-  MailOpen, 
-  MousePointerClick, 
-  TrendingUp, 
-  DollarSign,
-  Calendar,
-  BarChart3,
-  Loader2
-} from 'lucide-react';
-import { format, subDays, subWeeks, subMonths, startOfDay } from 'date-fns';
+import { useEffect, useMemo, useState } from 'react';
+import { InstantlyCampaign, InstantlyCampaignAnalytics } from '@/lib/instantly-types';
+import { MetricsCard } from '@/components/campaigns/MetricsCard';
+import { FunnelChart } from '@/components/campaigns/FunnelChart';
+import { Calendar, Loader2, Send, MailOpen, MousePointerClick, TrendingUp, RefreshCw, Users, MessageSquare, Target, AlertCircle, Sparkles } from 'lucide-react';
 
-type DateRange = '4weeks' | '1month' | '3months' | 'custom';
+type DateRange = '4weeks' | '1month' | '3months';
 
 export default function CampaignAnalyticsPage() {
   const [campaigns, setCampaigns] = useState<InstantlyCampaign[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>('');
+  const [analytics, setAnalytics] = useState<InstantlyCampaignAnalytics | null>(null);
   const [dateRange, setDateRange] = useState<DateRange>('4weeks');
-  const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
-  const [dailyData, setDailyData] = useState<DailyAnalytics[]>([]);
-  const [stepData, setStepData] = useState<StepAnalytics[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Calculate date range
   const { startDate, endDate } = useMemo(() => {
     const end = new Date();
-    let start: Date;
-    
+    let start = new Date(end);
     switch (dateRange) {
       case '4weeks':
-        start = subWeeks(end, 4);
+        start.setDate(start.getDate() - 28);
         break;
       case '1month':
-        start = subMonths(end, 1);
+        start.setMonth(start.getMonth() - 1);
         break;
       case '3months':
-        start = subMonths(end, 3);
+        start.setMonth(start.getMonth() - 3);
         break;
-      default:
-        start = subWeeks(end, 4);
     }
-    
     return {
-      startDate: format(startOfDay(start), 'yyyy-MM-dd'),
-      endDate: format(startOfDay(end), 'yyyy-MM-dd'),
+      startDate: start.toISOString().split('T')[0],
+      endDate: end.toISOString().split('T')[0],
     };
   }, [dateRange]);
 
-  // Fetch campaigns list
   useEffect(() => {
     fetchCampaigns();
   }, []);
 
-  // Fetch analytics when campaign or date range changes
   useEffect(() => {
     if (selectedCampaignId) {
       fetchAnalytics();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCampaignId, startDate, endDate]);
 
-  const fetchCampaigns = async () => {
+  async function fetchCampaigns() {
     try {
       setLoading(true);
       setError(null);
-      console.log('Fetching campaigns from /api/instantly/campaigns');
-      
-      const response = await fetch('/api/instantly/campaigns');
-      console.log('Campaigns API response status:', response.status);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Campaigns API error:', response.status, errorText);
-        throw new Error(`Failed to fetch campaigns: ${response.status} ${errorText}`);
+      const res = await fetch('/api/instantly/campaigns');
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`Failed to fetch campaigns (${res.status}): ${text}`);
       }
-      
-      const data = await response.json();
-      console.log('Campaigns data received:', data);
-      
-      // Handle different response formats
-      const campaignsList = Array.isArray(data) 
-        ? data 
-        : data.campaigns || data.results || data.data || [];
-      
-      console.log('Processed campaigns list:', campaignsList);
-      setCampaigns(campaignsList);
-      
-      if (campaignsList.length > 0) {
-        setSelectedCampaignId(campaignsList[0].id);
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : data.campaigns || data.results || [];
+      setCampaigns(list);
+      if (list.length > 0) {
+        setSelectedCampaignId(list[0].id);
       } else {
-        setError('No campaigns found. Please create a campaign in Instantly.ai first.');
+        setError('No campaigns available. Please create one in Instantly.');
       }
     } catch (err: any) {
-      const errorMessage = err.message || 'Failed to load campaigns';
-      setError(errorMessage);
-      console.error('Error fetching campaigns:', err);
+      setError(err?.message || 'Failed to load campaigns');
+      setCampaigns([]);
     } finally {
       setLoading(false);
     }
+  }
+
+  // Helper function to check if analytics data is empty
+  const isEmptyAnalytics = (analytics: any) => {
+    if (!analytics || typeof analytics !== "object") return true;
+    // Check if ANY metric has a non-zero value
+    return !Object.values(analytics).some(
+      (value) => typeof value === "number" && value > 0
+    );
   };
 
-  const fetchAnalytics = async () => {
+  async function fetchAnalytics() {
     if (!selectedCampaignId) return;
-    
     try {
       setLoading(true);
       setError(null);
-      console.log('Fetching analytics for campaign:', selectedCampaignId, 'Date range:', startDate, 'to', endDate);
-
-      // Fetch overview
-      const overviewUrl = `/api/instantly/analytics/overview?campaign_id=${selectedCampaignId}&start_date=${startDate}&end_date=${endDate}`;
-      console.log('Fetching overview from:', overviewUrl);
-      const overviewRes = await fetch(overviewUrl);
-      if (overviewRes.ok) {
-        const overviewData = await overviewRes.json();
-        console.log('Overview data:', overviewData);
-        setOverview(overviewData);
-      } else {
-        const errorText = await overviewRes.text();
-        console.error('Overview API error:', overviewRes.status, errorText);
+      const url = `/api/instantly/analytics/overview?id=${selectedCampaignId}&start_date=${startDate}&end_date=${endDate}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error ?? "Failed fetching analytics");
       }
-
-      // Fetch daily analytics
-      const dailyUrl = `/api/instantly/analytics/daily?campaign_id=${selectedCampaignId}&start_date=${startDate}&end_date=${endDate}`;
-      console.log('Fetching daily analytics from:', dailyUrl);
-      const dailyRes = await fetch(dailyUrl);
-      if (dailyRes.ok) {
-        const dailyData = await dailyRes.json();
-        console.log('Daily data:', dailyData);
-        setDailyData(Array.isArray(dailyData) ? dailyData : dailyData.data || []);
-      } else {
-        const errorText = await dailyRes.text();
-        console.error('Daily analytics API error:', dailyRes.status, errorText);
+      const json = await res.json();
+      console.log('[Analytics] Received data:', json);
+      
+      // Instantly returns a flat object, not an array or rows
+      // Check if the response has any meaningful data
+      if (isEmptyAnalytics(json)) {
+        setAnalytics(null);
+        setError(null);
+        return;
       }
-
-      // Fetch step analytics
-      const stepsUrl = `/api/instantly/analytics/steps?campaign_id=${selectedCampaignId}&start_date=${startDate}&end_date=${endDate}`;
-      console.log('Fetching step analytics from:', stepsUrl);
-      const stepsRes = await fetch(stepsUrl);
-      if (stepsRes.ok) {
-        const stepsData = await stepsRes.json();
-        console.log('Steps data:', stepsData);
-        setStepData(Array.isArray(stepsData) ? stepsData : stepsData.data || []);
-      } else {
-        const errorText = await stepsRes.text();
-        console.error('Step analytics API error:', stepsRes.status, errorText);
-      }
+      
+      // Map Instantly API v2 fields correctly
+      // Instantly returns a flat object with metrics directly
+      const emails_sent_count = Number(json.emails_sent_count ?? 0);
+      const new_leads_contacted_count = Number(json.new_leads_contacted_count ?? 0);
+      const reply_count = Number(json.reply_count ?? 0);
+      const reply_count_unique = Number(json.reply_count_unique ?? 0);
+      const total_interested = Number(json.total_interested ?? 0);
+      const total_opportunities = Number(json.total_opportunities ?? 0);
+      const total_opportunity_value = Number(json.total_opportunity_value ?? 0);
+      const bounced_count = Number(json.bounced_count ?? 0);
+      
+      // Map to our internal format
+      const mappedData: InstantlyCampaignAnalytics = {
+        campaignId: selectedCampaignId,
+        sent: emails_sent_count,
+        replies: reply_count,
+        opportunities: total_opportunities,
+        sequence_started: emails_sent_count,
+        sequenceStarted: emails_sent_count,
+        open_rate: 0, // Not provided in this endpoint
+        openRate: 0,
+        click_rate: 0, // Not provided in this endpoint
+        clickRate: 0,
+        opens: 0, // Not provided in this endpoint
+        clicks: 0, // Not provided in this endpoint
+        overviewRaw: json,
+        // Add new fields
+        newLeadsContacted: new_leads_contacted_count,
+        repliesUnique: reply_count_unique,
+        interested: total_interested,
+        opportunityValue: total_opportunity_value,
+        bounces: bounced_count,
+      };
+      
+      setAnalytics(mappedData);
     } catch (err: any) {
-      const errorMessage = err.message || 'Failed to load analytics';
-      setError(errorMessage);
-      console.error('Error fetching analytics:', err);
+      console.error("Error loading analytics", err);
+      setError(err.message);
+      setAnalytics(null);
     } finally {
       setLoading(false);
     }
-  };
+  }
 
-  const selectedCampaign = campaigns.find(c => c.id === selectedCampaignId);
-  const isActive = selectedCampaign?.status === 1;
+  // Use correct field mappings from Instantly API
+  const sequenceStarted = analytics?.sequenceStarted ?? 0; // emails_sent_count
+  const newLeadsContacted = analytics?.newLeadsContacted ?? 0; // new_leads_contacted_count
+  const replies = analytics?.replies ?? 0; // reply_count
+  const repliesUnique = analytics?.repliesUnique ?? 0; // reply_count_unique
+  const interested = analytics?.interested ?? 0; // total_interested
+  const opportunities = analytics?.opportunities ?? 0; // total_opportunities
+  const opportunityValue = analytics?.opportunityValue ?? 0; // total_opportunity_value
+  const bounces = analytics?.bounces ?? 0; // bounced_count
 
-  // Calculate metrics
-  const openRate = overview?.sent 
-    ? ((overview.unique_opened / overview.sent) * 100).toFixed(1)
-    : '0';
-  const clickRate = overview?.sent 
-    ? ((overview.unique_clicked / overview.sent) * 100).toFixed(1)
-    : '0';
-
-  // Format chart data
-  const chartData = dailyData.map(day => ({
-    date: format(new Date(day.date), 'MMM d'),
-    'Sent': day.sent,
-    'Total opens': day.opened,
-    'Unique opens': day.unique_opened,
-    'Total replies': day.replies,
-    'Unique replies': day.unique_replies,
-    'Total clicks': day.clicks,
-    'Unique clicks': day.unique_clicks,
-  }));
-
-  const chartColors = {
-    'Sent': '#3b82f6',
-    'Total opens': '#8b5cf6',
-    'Unique opens': '#a855f7',
-    'Total replies': '#10b981',
-    'Unique replies': '#34d399',
-    'Total clicks': '#f59e0b',
-    'Unique clicks': '#fbbf24',
-  };
-
-  if (loading && !overview) {
+  if (loading && !analytics) {
     return (
-      <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin text-white mx-auto mb-4" />
-          <p className="text-gray-400">Loading analytics...</p>
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="relative">
+            <Loader2 className="h-12 w-12 animate-spin text-blue-600 mx-auto" />
+            <div className="absolute inset-0 h-12 w-12 border-4 border-blue-100 rounded-full mx-auto" />
+          </div>
+          <p className="text-gray-600 font-medium">Loading analytics...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#1a1a1a] text-white p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold mb-2">Campaign Analytics</h1>
-            <p className="text-gray-400">Track performance and engagement metrics</p>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-white to-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+        {/* Hero Header Section */}
+        <div className="mb-8">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mb-6">
+            <div className="space-y-2">
+              <h1 className="text-4xl font-bold text-gray-900 tracking-tight">Campaign Analytics</h1>
+              <p className="text-gray-600 text-lg">Track performance and engagement metrics across your campaigns</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <select
+                value={selectedCampaignId}
+                onChange={(e) => setSelectedCampaignId(e.target.value)}
+                className="bg-white border-2 border-gray-200 rounded-xl px-5 py-3 text-gray-900 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm hover:border-gray-300 transition-colors min-w-[200px]"
+              >
+                {campaigns.length === 0 ? (
+                  <option value="">No campaigns available</option>
+                ) : (
+                  campaigns.map((campaign) => (
+                    <option key={campaign.id} value={campaign.id}>
+                      {campaign.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
           </div>
-          
-          {/* Campaign Selector */}
-          <div className="flex items-center gap-3">
-            <select
-              value={selectedCampaignId}
-              onChange={(e) => setSelectedCampaignId(e.target.value)}
-              className="bg-[#2a2a2a] border border-gray-700 rounded-lg px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+
+          {/* Date Range & Actions */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-6 bg-white/80 backdrop-blur-sm rounded-2xl border border-gray-200/50 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-50 rounded-xl">
+                <Calendar className="h-5 w-5 text-blue-600" />
+              </div>
+              <div className="flex gap-2">
+                {(['4weeks', '1month', '3months'] as DateRange[]).map((range) => (
+                  <button
+                    key={range}
+                    onClick={() => setDateRange(range)}
+                    className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
+                      dateRange === range
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/30 scale-105'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
+                    }`}
+                  >
+                    {range === '4weeks'
+                      ? 'Last 4 weeks'
+                      : range === '1month'
+                        ? 'Last month'
+                        : 'Last 3 months'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button
+              onClick={fetchAnalytics}
+              disabled={loading || !selectedCampaignId}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-gray-700 border-2 border-gray-200 hover:border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-sm hover:shadow-md"
             >
-              {campaigns.length === 0 ? (
-                <option value="">No campaigns available</option>
-              ) : (
-                campaigns.map((campaign) => (
-                  <option key={campaign.id} value={campaign.id}>
-                    {campaign.name}
-                  </option>
-                ))
-              )}
-            </select>
-
-            {/* Status Badge */}
-            {selectedCampaign && (
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-medium ${
-                  isActive
-                    ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
-                    : 'bg-gray-700 text-gray-400 border border-gray-600'
-                }`}
-              >
-                {isActive ? 'Active' : 'Paused'}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Date Range Selector */}
-        <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-gray-400" />
-          <div className="flex gap-2">
-            {(['4weeks', '1month', '3months'] as DateRange[]).map((range) => (
-              <button
-                key={range}
-                onClick={() => setDateRange(range)}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  dateRange === range
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-[#2a2a2a] text-gray-300 hover:bg-[#333]'
-                }`}
-              >
-                {range === '4weeks' ? 'Last 4 weeks' : range === '1month' ? 'Last month' : 'Last 3 months'}
-              </button>
-            ))}
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh Analytics
+            </button>
           </div>
         </div>
 
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">
-            Error: {error}
+          <div className="bg-gradient-to-r from-red-50 to-orange-50 border-2 border-red-200 rounded-2xl p-6 shadow-sm">
+            <div className="flex items-start gap-4">
+              <div className="p-2 bg-red-100 rounded-xl">
+                <AlertCircle className="h-6 w-6 text-red-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-semibold text-red-900 mb-1">Error loading analytics</p>
+                <p className="text-sm text-red-700 mb-2">{error}</p>
+                {(error.includes('No analytics rows returned') || error.includes('No analytics / No data')) && (
+                  <p className="text-xs text-red-600 mt-2">
+                    No analytics data available for this campaign in the selected date range.
+                    Try selecting a different date range or verify the campaign ID is correct.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Metrics Cards */}
-        {overview && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Sequence Started */}
-            <div className="bg-[#2a2a2a] rounded-lg p-5 border border-gray-800">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-blue-500/20 rounded-lg">
-                  <Send className="h-5 w-5 text-blue-400" />
-                </div>
-              </div>
-              <p className="text-gray-400 text-sm mb-1">Sequence Started</p>
-              <p className="text-2xl font-bold">{overview.sent.toLocaleString()}</p>
-            </div>
+        {/* Metrics Cards Grid */}
+        {analytics && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
+            <MetricsCard
+              title="Sequence Started"
+              value={sequenceStarted.toLocaleString()}
+              icon={Send}
+              iconColor="text-blue-600"
+              gradient="from-blue-50 to-indigo-50"
+            />
+            <MetricsCard
+              title="New Leads Contacted"
+              value={newLeadsContacted.toLocaleString()}
+              icon={Users}
+              iconColor="text-cyan-600"
+              gradient="from-cyan-50 to-blue-50"
+            />
+            <MetricsCard
+              title="Replies"
+              value={replies.toLocaleString()}
+              subValue={`${repliesUnique.toLocaleString()} unique`}
+              icon={MessageSquare}
+              iconColor="text-purple-600"
+              gradient="from-purple-50 to-pink-50"
+            />
+            <MetricsCard
+              title="Opportunities"
+              value={opportunities.toLocaleString()}
+              subValue={opportunityValue > 0 ? `$${opportunityValue.toLocaleString()} value` : undefined}
+              icon={Target}
+              iconColor="text-green-600"
+              gradient="from-green-50 to-emerald-50"
+            />
+            <MetricsCard
+              title="Interested"
+              value={interested.toLocaleString()}
+              icon={Sparkles}
+              iconColor="text-amber-600"
+              gradient="from-amber-50 to-yellow-50"
+            />
+            <MetricsCard
+              title="Bounces"
+              value={bounces.toLocaleString()}
+              icon={AlertCircle}
+              iconColor="text-red-600"
+              gradient="from-red-50 to-orange-50"
+            />
+          </div>
+        )}
 
-            {/* Open Rate */}
-            <div className="bg-[#2a2a2a] rounded-lg p-5 border border-gray-800">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-purple-500/20 rounded-lg">
-                  <MailOpen className="h-5 w-5 text-purple-400" />
-                </div>
+        {!analytics && !loading && !error && (
+          <div className="bg-white/80 backdrop-blur-sm border-2 border-dashed border-gray-300 rounded-2xl p-12 text-center shadow-sm">
+            <div className="max-w-md mx-auto space-y-4">
+              <div className="p-4 bg-gray-100 rounded-full w-20 h-20 mx-auto flex items-center justify-center">
+                <TrendingUp className="h-10 w-10 text-gray-400" />
               </div>
-              <p className="text-gray-400 text-sm mb-1">Open Rate</p>
-              <p className="text-2xl font-bold">{openRate}%</p>
-              <p className="text-xs text-gray-500 mt-1">
-                {overview.unique_opened.toLocaleString()} unique opens
-              </p>
-            </div>
-
-            {/* Click Rate */}
-            <div className="bg-[#2a2a2a] rounded-lg p-5 border border-gray-800">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-amber-500/20 rounded-lg">
-                  <MousePointerClick className="h-5 w-5 text-amber-400" />
-                </div>
-              </div>
-              <p className="text-gray-400 text-sm mb-1">Click Rate</p>
-              <p className="text-2xl font-bold">{clickRate}%</p>
-              <p className="text-xs text-gray-500 mt-1">
-                {overview.unique_clicked.toLocaleString()} unique clicks
-              </p>
-            </div>
-
-            {/* Opportunities */}
-            <div className="bg-[#2a2a2a] rounded-lg p-5 border border-gray-800">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-green-500/20 rounded-lg">
-                  <TrendingUp className="h-5 w-5 text-green-400" />
-                </div>
-              </div>
-              <p className="text-gray-400 text-sm mb-1">Opportunities</p>
-              <p className="text-2xl font-bold">{overview.opportunities.toLocaleString()}</p>
-              {overview.conversion_value && (
-                <p className="text-xs text-gray-500 mt-1">
-                  ${overview.conversion_value.toLocaleString()}
+              <div>
+                <p className="text-gray-900 text-xl font-semibold mb-2">No analytics data in this date range</p>
+                <p className="text-gray-600 text-sm">
+                  This campaign may not have any analytics data yet, or the selected date range doesn't contain any activity.
                 </p>
-              )}
-            </div>
-
-            {/* Conversions */}
-            <div className="bg-[#2a2a2a] rounded-lg p-5 border border-gray-800">
-              <div className="flex items-center justify-between mb-3">
-                <div className="p-2 bg-emerald-500/20 rounded-lg">
-                  <DollarSign className="h-5 w-5 text-emerald-400" />
-                </div>
               </div>
-              <p className="text-gray-400 text-sm mb-1">Conversions</p>
-              <p className="text-2xl font-bold">{overview.conversions.toLocaleString()}</p>
+              <button
+                onClick={fetchAnalytics}
+                className="mt-4 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 text-sm font-semibold shadow-lg shadow-blue-500/30 hover:shadow-xl hover:shadow-blue-500/40"
+              >
+                Refresh Analytics
+              </button>
             </div>
           </div>
         )}
 
-        {/* Area Chart */}
-        {chartData.length > 0 && (
-          <div className="bg-[#2a2a2a] rounded-lg p-6 border border-gray-800">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-semibold flex items-center gap-2">
-                <BarChart3 className="h-5 w-5" />
-                Daily Analytics
-              </h2>
+        {/* Funnel Chart Section */}
+        {analytics && (
+          <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-8 border border-gray-200/50 shadow-lg mb-6">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Funnel Overview</h2>
+              <p className="text-sm text-gray-600">
+                Derived from Instantly aggregate analytics (getCampaignAnalyticsOverview).
+              </p>
             </div>
-            <ResponsiveContainer width="100%" height={400}>
-              <AreaChart data={chartData}>
-                <defs>
-                  {Object.entries(chartColors).map(([key, color]) => (
-                    <linearGradient key={key} id={`color${key}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={color} stopOpacity={0.8} />
-                      <stop offset="95%" stopColor={color} stopOpacity={0.1} />
-                    </linearGradient>
-                  ))}
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                <XAxis dataKey="date" stroke="#9ca3af" />
-                <YAxis stroke="#9ca3af" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#1a1a1a',
-                    border: '1px solid #374151',
-                    borderRadius: '8px',
-                  }}
-                  labelStyle={{ color: '#fff' }}
-                />
-                <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="Sent"
-                  stackId="1"
-                  stroke={chartColors['Sent']}
-                  fill={`url(#colorSent)`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Total opens"
-                  stackId="2"
-                  stroke={chartColors['Total opens']}
-                  fill={`url(#colorTotal opens)`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Unique opens"
-                  stackId="2"
-                  stroke={chartColors['Unique opens']}
-                  fill={`url(#colorUnique opens)`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Total replies"
-                  stackId="3"
-                  stroke={chartColors['Total replies']}
-                  fill={`url(#colorTotal replies)`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Unique replies"
-                  stackId="3"
-                  stroke={chartColors['Unique replies']}
-                  fill={`url(#colorUnique replies)`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Total clicks"
-                  stackId="4"
-                  stroke={chartColors['Total clicks']}
-                  fill={`url(#colorTotal clicks)`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Unique clicks"
-                  stackId="4"
-                  stroke={chartColors['Unique clicks']}
-                  fill={`url(#colorUnique clicks)`}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-
-        {/* Step Analytics Table */}
-        {stepData.length > 0 && (
-          <div className="bg-[#2a2a2a] rounded-lg border border-gray-800 overflow-hidden">
-            <div className="p-6 border-b border-gray-800">
-              <h2 className="text-xl font-semibold">Step Analytics</h2>
-              <p className="text-sm text-gray-400 mt-1">Performance breakdown by email step</p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-[#1a1a1a] border-b border-gray-800">
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      STEP
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      SENT
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      OPENED
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      REPLIED
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      CLICKED
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">
-                      OPPORTUNITIES
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-800">
-                  {stepData.map((step, index) => (
-                    <tr key={`${step.step}-${step.variant}-${index}`} className="hover:bg-[#333] transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        Step {step.step}
-                        {step.variant !== '0' && ` (Variant ${step.variant})`}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                        {step.sent.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                        {step.unique_opened.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                        {step.unique_replies.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                        {step.unique_clicks.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">
-                        {step.opportunities?.toLocaleString() || '0'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="bg-gray-50 rounded-xl p-6">
+              <FunnelChart
+                data={[
+                  { stage: 'Sequence Started', count: sequenceStarted },
+                  { stage: 'New Leads Contacted', count: newLeadsContacted },
+                  { stage: 'Replies', count: replies },
+                  { stage: 'Interested', count: interested },
+                  { stage: 'Opportunities', count: opportunities },
+                ]}
+              />
             </div>
           </div>
         )}
 
-        {!overview && !loading && (
-          <div className="text-center py-12 text-gray-400">
-            <p>Select a campaign to view analytics</p>
+        {/* Info Section */}
+        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-100 shadow-sm">
+          <div className="flex items-start gap-4">
+            <div className="p-2 bg-blue-100 rounded-xl">
+              <Sparkles className="h-6 w-6 text-blue-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900 mb-2">Daily & Step Analytics</h2>
+              <p className="text-sm text-gray-700">
+                Instantly's getCampaignAnalyticsOverview endpoint only provides aggregate totals. Daily timelines and step-level analytics are not available with this integration.
+              </p>
+            </div>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -18,7 +18,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { RefreshCw, ChevronLeft, ChevronRight, Filter, X } from 'lucide-react';
+import { RefreshCw, ChevronLeft, ChevronRight, Filter, X, MessageSquare, Search } from 'lucide-react';
+import { TwilioQuickSms } from './leads/TwilioQuickSms';
 
 // Type definition for Supabase Leads table row
 interface LeadRow {
@@ -65,11 +66,14 @@ interface Filters {
 
 export default function LeadsTable() {
   const [leads, setLeads] = useState<LeadRow[]>([]);
+  const [allLeads, setAllLeads] = useState<LeadRow[]>([]); // Store all fetched leads for search
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(0);
   const [totalRows, setTotalRows] = useState(0);
+  const [smsDialogOpen, setSmsDialogOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   
   // Filter states
   const [filters, setFilters] = useState<Filters>({
@@ -142,7 +146,7 @@ export default function LeadsTable() {
       // Get total count with server-side filters applied
       // Use a simpler count query - select just one column for counting
       // Note: Client-side filters will affect displayed count but not total count
-      const { count, error: countError } = await countQuery
+      const { count, error: countError } = await (countQuery as any)
         .select('profileUrl', { count: 'exact', head: true });
       
       console.log('📊 Total count from Supabase:', count);
@@ -217,10 +221,32 @@ export default function LeadsTable() {
               
               setTotalRows(filteredData.length);
               
+              // Store all filtered data for search
+              setAllLeads(filteredData);
+              
+              // Apply search filter if search query exists
+              let searchFilteredData = filteredData;
+              if (searchQuery.trim()) {
+                const query = searchQuery.toLowerCase().trim();
+                searchFilteredData = filteredData.filter((lead: LeadRow) => {
+                  const fullName = (lead.fullName || '').toLowerCase();
+                  const firstName = (lead.firstName || '').toLowerCase();
+                  const lastName = (lead.lastName || '').toLowerCase();
+                  const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+                  
+                  return fullName.includes(query) ||
+                         firstName.includes(query) ||
+                         lastName.includes(query) ||
+                         phoneNumber.includes(query);
+                });
+              }
+              
+              setTotalRows(searchFilteredData.length);
+              
               // Apply pagination
               const from = currentPage * pageSize;
               const to = from + pageSize;
-              const paginatedData = filteredData.slice(from, to);
+              const paginatedData = searchFilteredData.slice(from, to);
               setLeads(paginatedData);
               
               setLoading(false);
@@ -264,21 +290,62 @@ export default function LeadsTable() {
             // Apply client-side filters
             const filteredData = applyClientSideFilters(nonEmptyData);
             finalCount = filteredData.length;
-            setTotalRows(finalCount);
+            
+            // Store all filtered data for search
+            setAllLeads(filteredData);
+            
+            // Apply search filter if search query exists
+            let searchFilteredData = filteredData;
+            if (searchQuery.trim()) {
+              const query = searchQuery.toLowerCase().trim();
+              searchFilteredData = filteredData.filter((lead: LeadRow) => {
+                const fullName = (lead.fullName || '').toLowerCase();
+                const firstName = (lead.firstName || '').toLowerCase();
+                const lastName = (lead.lastName || '').toLowerCase();
+                const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+                
+                return fullName.includes(query) ||
+                       firstName.includes(query) ||
+                       lastName.includes(query) ||
+                       phoneNumber.includes(query);
+              });
+            }
+            
+            setTotalRows(searchFilteredData.length);
             
             // Apply pagination
             const from = currentPage * pageSize;
             const to = from + pageSize;
-            const paginatedData = filteredData.slice(from, to);
+            const paginatedData = searchFilteredData.slice(from, to);
             setLeads(paginatedData);
           } else {
             // No client-side filters, just paginate
-            setTotalRows(finalCount);
+            // Store all data for search
+            setAllLeads(nonEmptyData);
+            
+            // Apply search filter if search query exists
+            let searchFilteredData = nonEmptyData;
+            if (searchQuery.trim()) {
+              const query = searchQuery.toLowerCase().trim();
+              searchFilteredData = nonEmptyData.filter((lead: LeadRow) => {
+                const fullName = (lead.fullName || '').toLowerCase();
+                const firstName = (lead.firstName || '').toLowerCase();
+                const lastName = (lead.lastName || '').toLowerCase();
+                const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+                
+                return fullName.includes(query) ||
+                       firstName.includes(query) ||
+                       lastName.includes(query) ||
+                       phoneNumber.includes(query);
+              });
+            }
+            
+            setTotalRows(searchFilteredData.length);
             
             // Apply pagination
             const from = currentPage * pageSize;
             const to = from + pageSize;
-            const paginatedData = nonEmptyData.slice(from, to);
+            const paginatedData = searchFilteredData.slice(from, to);
             setLeads(paginatedData);
           }
           
@@ -304,7 +371,7 @@ export default function LeadsTable() {
         // Supabase has a default limit of 1000, so we need to fetch in batches if needed
         const allDataQuery = buildQuery();
         // Fetch ALL records - Supabase default limit is 1000, increase to 50000 to handle large datasets
-        const { data: allData, error: allDataError } = await allDataQuery
+        const { data: allData, error: allDataError } = await (allDataQuery as any)
           .select('*', { count: 'exact' })
           .limit(50000);
         
@@ -329,14 +396,35 @@ export default function LeadsTable() {
         // Apply client-side filters
         allFilteredData = applyClientSideFilters(nonEmptyData);
         totalFilteredCount = allFilteredData.length;
-        setTotalRows(totalFilteredCount);
         
-        console.log(`📊 After client-side filters: ${totalFilteredCount} records`);
+        // Store all filtered data for search
+        setAllLeads(allFilteredData);
+        
+        // Apply search filter if search query exists
+        let searchFilteredData = allFilteredData;
+        if (searchQuery.trim()) {
+          const query = searchQuery.toLowerCase().trim();
+          searchFilteredData = allFilteredData.filter((lead: LeadRow) => {
+            const fullName = (lead.fullName || '').toLowerCase();
+            const firstName = (lead.firstName || '').toLowerCase();
+            const lastName = (lead.lastName || '').toLowerCase();
+            const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+            
+            return fullName.includes(query) ||
+                   firstName.includes(query) ||
+                   lastName.includes(query) ||
+                   phoneNumber.includes(query);
+          });
+        }
+        
+        setTotalRows(searchFilteredData.length);
+        
+        console.log(`📊 After client-side filters and search: ${searchFilteredData.length} records`);
 
         // Apply pagination to filtered data
         const from = currentPage * pageSize;
         const to = from + pageSize;
-        const paginatedData = allFilteredData.slice(from, to);
+        const paginatedData = searchFilteredData.slice(from, to);
         setLeads(paginatedData);
       } else {
         // No client-side filters - use server-side pagination
@@ -378,7 +466,28 @@ export default function LeadsTable() {
         
         console.log(`📊 After filtering empty rows: ${filteredData.length} records (from ${data?.length || 0} fetched)`);
         
-        setLeads(filteredData);
+        // Store all filtered data for search
+        setAllLeads(filteredData);
+        
+        // Apply search filter if search query exists
+        let searchFilteredData = filteredData;
+        if (searchQuery.trim()) {
+          const query = searchQuery.toLowerCase().trim();
+          searchFilteredData = filteredData.filter((lead: LeadRow) => {
+            const fullName = (lead.fullName || '').toLowerCase();
+            const firstName = (lead.firstName || '').toLowerCase();
+            const lastName = (lead.lastName || '').toLowerCase();
+            const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+            
+            return fullName.includes(query) ||
+                   firstName.includes(query) ||
+                   lastName.includes(query) ||
+                   phoneNumber.includes(query);
+          });
+        }
+        
+        setTotalRows(searchFilteredData.length);
+        setLeads(searchFilteredData);
       }
     } catch (err: any) {
       console.error('Error fetching leads:', err);
@@ -396,9 +505,14 @@ export default function LeadsTable() {
   }, [filters]);
 
   useEffect(() => {
+    // Reset to first page when search query changes
+    setCurrentPage(0);
+  }, [searchQuery]);
+
+  useEffect(() => {
     fetchLeads();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, pageSize, filters]);
+  }, [currentPage, pageSize, filters, searchQuery]);
 
   const totalPages = totalRows > 0 ? Math.ceil(totalRows / pageSize) : 1;
   const canGoPrevious = currentPage > 0;
@@ -631,6 +745,33 @@ export default function LeadsTable() {
         </div>
       </div>
 
+      {/* Search Bar */}
+      <div className="border rounded-lg p-4 bg-muted/50">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 flex-1">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Search by name or phone number..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="flex-1 px-3 py-2 text-sm border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            />
+          </div>
+          {searchQuery && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSearchQuery('')}
+              className="h-9"
+            >
+              <X className="h-4 w-4 mr-1" />
+              Clear
+            </Button>
+          )}
+        </div>
+      </div>
+
       {/* Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -656,12 +797,23 @@ export default function LeadsTable() {
             Total: {totalRows} rows
           </p>
         </div>
-        <Button variant="outline" onClick={fetchLeads} disabled={loading}>
-          <RefreshCw
-            className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`}
-          />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSmsDialogOpen(true)}
+            title="Send SMS via Twilio"
+          >
+            <MessageSquare className="h-4 w-4 mr-2" />
+            Send SMS
+          </Button>
+          <Button variant="outline" onClick={fetchLeads} disabled={loading}>
+            <RefreshCw
+              className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`}
+            />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Table with horizontal scroll */}
@@ -873,6 +1025,13 @@ export default function LeadsTable() {
           <ChevronRight className="h-4 w-4 ml-1" />
         </Button>
       </div>
+
+      {/* Twilio SMS Dialog */}
+      <TwilioQuickSms
+        leads={leads}
+        open={smsDialogOpen}
+        onOpenChange={setSmsDialogOpen}
+      />
     </div>
   );
 }

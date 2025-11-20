@@ -9,19 +9,39 @@ export interface InstantlyCampaign {
   [key: string]: any; // Allow additional fields
 }
 
-export interface AnalyticsOverview {
+export class InstantlyApiError extends Error {
+  status: number;
+  details?: string;
+
+  constructor(message: string, status = 500, details?: string) {
+    super(message);
+    this.name = "InstantlyApiError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export interface InstantlyCampaignAnalytics {
+  campaignId: string;
   sent: number;
-  opened: number;
-  unique_opened: number;
-  replied: number;
-  unique_replied: number;
-  clicked: number;
-  unique_clicked: number;
-  bounced: number;
-  unsubscribed: number;
+  replies: number;
   opportunities: number;
-  conversions: number;
-  conversion_value?: number; // May be included
+  sequence_started: number;
+  sequenceStarted: number;
+  open_rate: number;
+  openRate: number;
+  click_rate: number;
+  clickRate: number;
+  opens: number;
+  clicks: number;
+  overviewRaw?: any;
+  daily?: DailyAnalytics[];
+  // New fields from Instantly API
+  newLeadsContacted?: number;
+  repliesUnique?: number;
+  interested?: number;
+  opportunityValue?: number;
+  bounces?: number;
 }
 
 export interface DailyAnalytics {

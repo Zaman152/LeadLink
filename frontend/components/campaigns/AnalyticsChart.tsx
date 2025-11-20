@@ -36,20 +36,20 @@ export function AnalyticsChart({ data }: AnalyticsChartProps) {
         <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="colorSent" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-              <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+              <stop offset="5%" stopColor="#a0d4b8" stopOpacity={0.8}/>
+              <stop offset="95%" stopColor="#a0d4b8" stopOpacity={0}/>
             </linearGradient>
             <linearGradient id="colorOpened" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-              <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+              <stop offset="5%" stopColor="#ffe6a0" stopOpacity={0.8}/>
+              <stop offset="95%" stopColor="#ffe6a0" stopOpacity={0}/>
             </linearGradient>
             <linearGradient id="colorReplies" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.8}/>
-              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
+              <stop offset="5%" stopColor="#ffb3d1" stopOpacity={0.8}/>
+              <stop offset="95%" stopColor="#ffb3d1" stopOpacity={0}/>
             </linearGradient>
             <linearGradient id="colorClicks" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.8}/>
-              <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
+              <stop offset="5%" stopColor="#d4b3ff" stopOpacity={0.8}/>
+              <stop offset="95%" stopColor="#d4b3ff" stopOpacity={0}/>
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -59,14 +59,14 @@ export function AnalyticsChart({ data }: AnalyticsChartProps) {
             contentStyle={{ 
               backgroundColor: '#fff', 
               border: '1px solid #e5e7eb',
-              borderRadius: '8px'
+              borderRadius: '12px'
             }} 
           />
           <Legend />
-          <Area type="monotone" dataKey="Sent" stroke="#3b82f6" fillOpacity={1} fill="url(#colorSent)" />
-          <Area type="monotone" dataKey="Opened" stroke="#10b981" fillOpacity={1} fill="url(#colorOpened)" />
-          <Area type="monotone" dataKey="Replies" stroke="#f59e0b" fillOpacity={1} fill="url(#colorReplies)" />
-          <Area type="monotone" dataKey="Clicks" stroke="#8b5cf6" fillOpacity={1} fill="url(#colorClicks)" />
+          <Area type="monotone" dataKey="Sent" stroke="#a0d4b8" fillOpacity={1} fill="url(#colorSent)" />
+          <Area type="monotone" dataKey="Opened" stroke="#ffe6a0" fillOpacity={1} fill="url(#colorOpened)" />
+          <Area type="monotone" dataKey="Replies" stroke="#ffb3d1" fillOpacity={1} fill="url(#colorReplies)" />
+          <Area type="monotone" dataKey="Clicks" stroke="#d4b3ff" fillOpacity={1} fill="url(#colorClicks)" />
         </AreaChart>
       </ResponsiveContainer>
     </div>

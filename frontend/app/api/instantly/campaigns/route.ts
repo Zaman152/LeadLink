@@ -1,92 +1,169 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// Environment variables (set in .env.local in frontend folder):
-// INSTANTLY_API_BASE_URL=https://api.instantly.ai
-// INSTANTLY_API_KEY=your_api_key_here
 const INSTANTLY_API_BASE_URL = process.env.INSTANTLY_API_BASE_URL || 'https://api.instantly.ai';
-const INSTANTLY_API_KEY = process.env.INSTANTLY_API_KEY || 'YTliM2U0YmYtZDQ1YS00ZGI2LWExOWMtZTE5NzIxMmVmMmEyOnhrcFNNelRtS1FUaw==';
+const INSTANTLY_API_KEY = process.env.INSTANTLY_API_KEY;
 
-// Enable mock mode for testing if API fails
-const USE_MOCK_DATA = process.env.USE_MOCK_DATA === 'true';
+if (!INSTANTLY_API_KEY) {
+  console.error('❌ INSTANTLY_API_KEY not configured in environment variables');
+}
+
+// Exponential backoff for rate limiting
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit,
+  maxRetries = 3
+): Promise<Response> {
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    const response = await fetch(url, options);
+    
+    if (response.status === 429) {
+      const waitTime = Math.pow(2, attempt) * 1000;
+      console.warn(`⚠️ Rate limited (429), retrying in ${waitTime}ms (attempt ${attempt + 1}/${maxRetries})`);
+      await new Promise(resolve => setTimeout(resolve, waitTime));
+      continue;
+    }
+    
+    return response;
+  }
+  
+  return fetch(url, options);
+}
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const limit = searchParams.get('limit') || '100';
-  const status = searchParams.get('status') || '1'; // 1 = Active
-  const startingAfter = searchParams.get('starting_after');
-  const search = searchParams.get('search');
-  const tagIds = searchParams.get('tag_ids');
-
-  // Mock data for testing
-  const mockData = {
-    items: [
-      {
-        id: '1',
-        name: 'Quota Doctor | B2B SaaS | Nov 02 - Nov_02',
-        status: 1, // 1 = Active
-        created_at: new Date().toISOString(),
-      },
-      {
-        id: '2',
-        name: 'Test Campaign',
-        status: 0, // 0 = Paused
-        created_at: new Date().toISOString(),
-      },
-    ],
-    next_starting_after: null,
-  };
-
-  // If mock mode is enabled, return mock data immediately
-  if (USE_MOCK_DATA) {
-    console.log('Using mock data for campaigns');
-    return NextResponse.json(mockData);
-  }
-
   try {
-    console.log('🔄 Fetching campaigns from Instantly.ai...');
-    
+    const { searchParams } = new URL(request.url);
+    const limit = searchParams.get('limit') ?? '50';
+    const starting_after = searchParams.get('starting_after');
+    const status = searchParams.get('status');
+    const search = searchParams.get('search');
+    const tag_ids = searchParams.get('tag_ids');
+
+    if (!INSTANTLY_API_KEY) {
+      return NextResponse.json(
+        { ok: false, error: 'INSTANTLY_API_KEY not configured' },
+        { status: 500 }
+      );
+    }
+
     const url = new URL(`${INSTANTLY_API_BASE_URL}/api/v2/campaigns`);
     url.searchParams.append('limit', limit);
+    if (starting_after) url.searchParams.append('starting_after', starting_after);
     if (status) url.searchParams.append('status', status);
-    if (startingAfter) url.searchParams.append('starting_after', startingAfter);
     if (search) url.searchParams.append('search', search);
-    if (tagIds) url.searchParams.append('tag_ids', tagIds);
-    
-    console.log('API URL:', url.toString());
-    console.log('API Key present:', !!INSTANTLY_API_KEY);
-    
-    const response = await fetch(url.toString(), {
+    if (tag_ids) url.searchParams.append('tag_ids', tag_ids);
+
+    console.log('🔄 Fetching campaigns from Instantly.ai...');
+    console.log('📡 Endpoint:', url.toString());
+
+    const response = await fetchWithRetry(url.toString(), {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${INSTANTLY_API_KEY}`,
         'Content-Type': 'application/json',
       },
     });
-    
-    console.log('📡 Instantly Response Status:', response.status);
-    
+
+    console.log('📡 Response Status:', response.status);
+
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('❌ Instantly API Error:', errorText);
-      console.warn('⚠️ API failed, returning mock data as fallback');
-      return NextResponse.json(mockData);
+      console.error('❌ Instantly API Error:', response.status, errorText);
+      return NextResponse.json(
+        { ok: false, error: `API error: ${response.status}`, details: errorText },
+        { status: response.status }
+      );
     }
-    
+
     const data = await response.json();
-    console.log('✅ Campaigns fetched:', data?.items?.length || 0);
     
-    // Ensure we return data in expected format { items: [], next_starting_after: string }
-    if (data.items) {
-      return NextResponse.json(data);
-    } else if (Array.isArray(data)) {
-      return NextResponse.json({ items: data, next_starting_after: null });
-    }
-    
-    return NextResponse.json(data);
+    // Handle different response formats
+    const items = data.items || (Array.isArray(data) ? data : []);
+    const nextCursor = data.next_starting_after || null;
+
+    console.log('✅ Campaigns fetched:', items.length);
+    console.log('📄 Next cursor token:', nextCursor);
+
+    return NextResponse.json({
+      ok: true,
+      endpoint: url.toString(),
+      raw: {
+        items,
+        next_starting_after: nextCursor,
+      },
+    });
   } catch (error: any) {
     console.error('❌ Fatal error:', error);
-    console.warn('⚠️ Error occurred, returning mock data as fallback');
-    return NextResponse.json(mockData);
+    return NextResponse.json(
+      { ok: false, error: String(error) },
+      { status: 500 }
+    );
   }
 }
 
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    console.log('🔄 Creating campaign in Instantly.ai...', body);
+
+    if (!INSTANTLY_API_KEY) {
+      return NextResponse.json(
+        { ok: false, error: 'INSTANTLY_API_KEY not configured' },
+        { status: 500 }
+      );
+    }
+
+    const campaignData: any = {
+      name: body.name,
+    };
+
+    if (body.sequences && Array.isArray(body.sequences)) {
+      campaignData.sequences = body.sequences.map((seq: any) => ({
+        subject: seq.subject,
+        body: seq.body,
+        wait_days: seq.wait_days || 0,
+      }));
+    }
+
+    if (body.schedule) {
+      campaignData.campaign_schedule = body.schedule;
+    }
+
+    if (body.settings) {
+      campaignData.settings = body.settings;
+    }
+
+    const endpoint = `${INSTANTLY_API_BASE_URL}/api/v2/campaigns`;
+    console.log('📡 Endpoint:', endpoint);
+
+    const response = await fetchWithRetry(endpoint, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${INSTANTLY_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(campaignData),
+    });
+
+    console.log('📡 Response Status:', response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Instantly API Error:', errorText);
+      return NextResponse.json(
+        { ok: false, error: 'Failed to create campaign', details: errorText },
+        { status: response.status }
+      );
+    }
+
+    const data = await response.json();
+    console.log('✅ Campaign created:', data);
+
+    return NextResponse.json({ ok: true, raw: data }, { status: 201 });
+  } catch (error: any) {
+    console.error('❌ Fatal error creating campaign:', error);
+    return NextResponse.json(
+      { ok: false, error: 'Failed to create campaign', details: error.message },
+      { status: 500 }
+    );
+  }
+}

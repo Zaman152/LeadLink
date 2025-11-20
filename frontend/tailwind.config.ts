@@ -52,11 +52,25 @@ const config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        pastel: {
+          mint: "hsl(var(--mint-green))",
+          pink: "hsl(var(--light-pink))",
+          yellow: "hsl(var(--light-yellow))",
+          purple: "hsl(var(--light-purple))",
+        },
+        nav: {
+          bg: "hsl(var(--nav-bg))",
+          icon: "hsl(var(--nav-icon))",
+          "icon-active": "hsl(var(--nav-icon-active))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        xl: "1.25rem",
+        "2xl": "1.5rem",
+        "3xl": "2rem",
       },
       keyframes: {
         "accordion-down": {
