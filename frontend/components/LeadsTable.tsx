@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { Button } from '@/components/ui/button';
 import {
@@ -85,7 +85,7 @@ export default function LeadsTable() {
   });
 
   const buildQuery = () => {
-    let query = supabase.from('Leads').select('*');
+    let query = supabase.from('Leads').select('*', { count: 'exact' });
 
     // Apply Lead Temperature filter (server-side)
     if (filters.leadTemperature !== 'all' && filters.leadTemperature !== null) {
@@ -204,7 +204,6 @@ export default function LeadsTable() {
             if (finalCount <= 50000) {
               const allDataQuery = buildQuery();
               const { data: fullData, error: fullDataError } = await allDataQuery
-                .select('*')
                 .limit(50000);
               
               if (fullDataError) {
@@ -266,7 +265,6 @@ export default function LeadsTable() {
         console.warn('⚠️ Count returned null, fetching all records to count...');
         const allQuery = buildQuery();
         const { data: allData, error: allDataError } = await allQuery
-          .select('*')
           .limit(50000);
         
         if (!allDataError && allData) {
@@ -427,7 +425,55 @@ export default function LeadsTable() {
         const paginatedData = searchFilteredData.slice(from, to);
         setLeads(paginatedData);
       } else {
-        // No client-side filters - use server-side pagination
+        // No client-side filters - fetch all data for search, then paginate
+        // If search query exists, we need to fetch all data to search through it
+        if (searchQuery.trim()) {
+          // Fetch all data to search through it
+          const allDataQuery = buildQuery();
+          const { data: allData, error: allDataError } = await allDataQuery
+            .limit(50000);
+          
+          if (allDataError) {
+            throw allDataError;
+          }
+          
+          // Filter out empty rows
+          const nonEmptyData = (allData || []).filter((lead: LeadRow) => {
+            const hasData = Object.values(lead).some(
+              (value) => value !== null && value !== undefined && value !== ''
+            );
+            return hasData;
+          });
+          
+          // Apply search filter
+          const query = searchQuery.toLowerCase().trim();
+          const searchFilteredData = nonEmptyData.filter((lead: LeadRow) => {
+            const fullName = (lead.fullName || '').toLowerCase();
+            const firstName = (lead.firstName || '').toLowerCase();
+            const lastName = (lead.lastName || '').toLowerCase();
+            const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+            const company = (lead.company || '').toLowerCase();
+            
+            return fullName.includes(query) ||
+                   firstName.includes(query) ||
+                   lastName.includes(query) ||
+                   phoneNumber.includes(query) ||
+                   company.includes(query);
+          });
+          
+          setTotalRows(searchFilteredData.length);
+          setAllLeads(searchFilteredData);
+          
+          // Apply pagination to search results
+          const from = currentPage * pageSize;
+          const to = from + pageSize;
+          const paginatedData = searchFilteredData.slice(from, to);
+          setLeads(paginatedData);
+          setLoading(false);
+          return;
+        }
+        
+        // No search - use server-side pagination
         setTotalRows(finalCount || 0);
 
         // Calculate pagination range
@@ -436,7 +482,6 @@ export default function LeadsTable() {
 
         // Fetch paginated data with server-side filters
         const dataQuery = buildQuery();
-        // Remove any default limits and fetch the exact range
         const { data, error: dataError } = await dataQuery
           .range(from, to)
           .order('profileUrl', { ascending: true, nullsFirst: false });
@@ -469,7 +514,7 @@ export default function LeadsTable() {
         // Store all filtered data for search
         setAllLeads(filteredData);
         
-        // Apply search filter if search query exists
+        // Apply search filter if search query exists (shouldn't happen here, but keep for safety)
         let searchFilteredData = filteredData;
         if (searchQuery.trim()) {
           const query = searchQuery.toLowerCase().trim();
@@ -478,11 +523,13 @@ export default function LeadsTable() {
             const firstName = (lead.firstName || '').toLowerCase();
             const lastName = (lead.lastName || '').toLowerCase();
             const phoneNumber = (lead['Phone Number'] || '').toString().toLowerCase();
+            const company = (lead.company || '').toLowerCase();
             
             return fullName.includes(query) ||
                    firstName.includes(query) ||
                    lastName.includes(query) ||
-                   phoneNumber.includes(query);
+                   phoneNumber.includes(query) ||
+                   company.includes(query);
           });
         }
         
@@ -518,24 +565,40 @@ export default function LeadsTable() {
   const canGoPrevious = currentPage > 0;
   const canGoNext = currentPage < totalPages - 1 && totalRows > 0;
 
-  const handlePageSizeChange = (newSize: string) => {
+  const handlePageSizeChange = useCallback((newSize: string) => {
+    console.log('Page size change:', newSize);
     const newPageSize = Number(newSize);
+    if (isNaN(newPageSize) || newPageSize <= 0) {
+      console.error('Invalid page size:', newSize);
+      return;
+    }
     setPageSize(newPageSize);
     // Reset to first page when changing page size
     setCurrentPage(0);
-  };
+  }, []);
 
-  const handlePrevious = () => {
-    if (canGoPrevious) {
-      setCurrentPage((prev) => prev - 1);
-    }
-  };
+  const handlePrevious = useCallback(() => {
+    setCurrentPage((prev) => {
+      if (prev > 0) {
+        const newPage = prev - 1;
+        console.log('Previous: Setting page to:', newPage, 'from:', prev);
+        return newPage;
+      }
+      return prev;
+    });
+  }, []);
 
-  const handleNext = () => {
-    if (canGoNext) {
-      setCurrentPage((prev) => prev + 1);
-    }
-  };
+  const handleNext = useCallback(() => {
+    setCurrentPage((prev) => {
+      const totalPagesCalc = totalRows > 0 ? Math.ceil(totalRows / pageSize) : 1;
+      if (prev < totalPagesCalc - 1 && totalRows > 0) {
+        const newPage = prev + 1;
+        console.log('Next: Setting page to:', newPage, 'from:', prev, 'totalPages:', totalPagesCalc);
+        return newPage;
+      }
+      return prev;
+    });
+  }, [totalRows, pageSize]);
 
   const formatValue = (value: any): string => {
     if (value === null || value === undefined) return '—';
@@ -779,9 +842,15 @@ export default function LeadsTable() {
             <label htmlFor="page-size" className="text-sm font-medium">
               Page size:
             </label>
-            <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+            <Select 
+              value={String(pageSize)} 
+              onValueChange={(value) => {
+                console.log('Select onValueChange called with:', value);
+                handlePageSizeChange(value);
+              }}
+            >
               <SelectTrigger id="page-size" className="w-20">
-                <SelectValue />
+                <SelectValue placeholder="Select page size" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="10">10</SelectItem>
@@ -1004,8 +1073,14 @@ export default function LeadsTable() {
         <Button
           variant="outline"
           size="sm"
-          onClick={handlePrevious}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log('Previous button clicked');
+            handlePrevious();
+          }}
           disabled={!canGoPrevious || loading}
+          type="button"
         >
           <ChevronLeft className="h-4 w-4 mr-1" />
           Previous
@@ -1018,8 +1093,14 @@ export default function LeadsTable() {
         <Button
           variant="outline"
           size="sm"
-          onClick={handleNext}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log('Next button clicked');
+            handleNext();
+          }}
           disabled={!canGoNext || loading}
+          type="button"
         >
           Next
           <ChevronRight className="h-4 w-4 ml-1" />
